@@ -1,103 +1,156 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { SunIcon, MoonIcon } from '@heroicons/react/24/solid';
+import './globals.css';
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.js
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [resumeFile, setResumeFile] = useState(null);
+  const [jdFile, setJdFile] = useState(null);
+  const [selectedProfile, setSelectedProfile] = useState('');
+  const [analysis, setAnalysis] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [theme, setTheme] = useState('light');
+  const resumeInputRef = useRef(null);
+  const jdInputRef = useRef(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const profiles = [
+    { value: 'full-stack-dev', label: 'Full-Stack Developer', description: 'Proficient in JavaScript, React, Node.js, Express, MongoDB/PostgreSQL, REST APIs, GraphQL, AWS/GCP, Git.' },
+    { value: 'data-analyst', label: 'Data Analyst', description: 'Skilled in SQL, Python, R, Excel, Tableau/Power BI, statistical analysis, data cleaning, machine learning basics.' },
+    { value: 'telesales', label: 'Telesales Representative', description: 'Experience in cold calling, customer relationship management, Salesforce/HubSpot, persuasion, sales quotas.' },
+    { value: 'devops-engineer', label: 'DevOps Engineer', description: 'Expertise in Docker, Kubernetes, CI/CD pipelines, AWS/Azure, Linux, scripting (Bash/Python), monitoring tools.' },
+    { value: 'ui-ux-designer', label: 'UI/UX Designer', description: 'Proficient in Figma, Adobe XD, user research, wireframing, prototyping, usability testing.' },
+  ];
+
+  // Load theme from localStorage or default to light
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    setTheme(savedTheme);
+    document.documentElement.setAttribute('data-theme', savedTheme);
+  }, []);
+
+  // Toggle theme and save to localStorage
+  const toggleTheme = () => {
+    const newTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(newTheme);
+    localStorage.setItem('theme', newTheme);
+    document.documentElement.setAttribute('data-theme', newTheme);
+  };
+
+  const resetForm = () => {
+    setResumeFile(null);
+    setJdFile(null);
+    setSelectedProfile('');
+    if (resumeInputRef.current) resumeInputRef.current.value = '';
+    if (jdInputRef.current) jdInputRef.current.value = '';
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!resumeFile) {
+      setError('Resume is required.');
+      return;
+    }
+    if (resumeFile.size > 5 * 1024 * 1024) {
+      setError('Resume file size must be under 5MB.');
+      return;
+    }
+    if (jdFile && jdFile.size > 5 * 1024 * 1024) {
+      setError('JD file size must be under 5MB.');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    setAnalysis('');
+
+    const formData = new FormData();
+    formData.append('resume', resumeFile);
+    if (jdFile) {
+      formData.append('jd', jdFile);
+    } else if (selectedProfile) {
+      const profileDesc = profiles.find(p => p.value === selectedProfile)?.description || '';
+      formData.append('profile', profileDesc);
+    }
+
+    try {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAnalysis(data.result);
+        resetForm(); // Auto-reset form after successful analysis
+      } else {
+        setError(data.error || 'Analysis failed.');
+      }
+    } catch (err) {
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container">
+      <div className="card">
+        <div className="header">
+          <h1>Resume Analyzer</h1>
+          <button onClick={toggleTheme} className="theme-toggle" aria-label="Toggle theme">
+            {theme === 'light' ? <MoonIcon /> : <SunIcon />}
+          </button>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label>Upload Resume (PDF, max 5MB):</label>
+            <input
+              type="file"
+              accept=".pdf"
+              ref={resumeInputRef}
+              onChange={(e) => setResumeFile(e.target.files?.[0] || null)}
+            />
+          </div>
+          <div className="form-group">
+            <label>Upload Job Description (PDF, optional, max 5MB):</label>
+            <input
+              type="file"
+              accept=".pdf"
+              ref={jdInputRef}
+              onChange={(e) => setJdFile(e.target.files?.[0] || null)}
+            />
+          </div>
+          <div className="form-group">
+            <label>Or Select Job Profile:</label>
+            <select
+              value={selectedProfile}
+              onChange={(e) => setSelectedProfile(e.target.value)}
+              disabled={!!jdFile}
+            >
+              <option value="">Select a profile</option>
+              {profiles.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" disabled={loading} className="submit-button">
+            {loading ? 'Analyzing...' : 'Analyze Resume'}
+          </button>
+        </form>
+        <button onClick={resetForm} className="submit-button" style={{ marginTop: '1rem' }}>
+          Reset Form
+        </button>
+        {error && <p className="error">{error}</p>}
+        {analysis && (
+          <div className="analysis">
+            <h2>Analysis Result:</h2>
+            <pre className="analysis-pre">{analysis}</pre>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
